@@ -20,7 +20,6 @@ A port of [Silent's Gems](https://github.com/SilentChaos512/SilentGems) by Silen
 ## Differences from the original
 
 - Silent Gear integration is not ported.
-- A teleporter placed in a mirrored structure keeps its facing: a block can't answer the mirror step yet ([sunrise-org/sunrise#5314](https://github.com/sunrise-org/sunrise/issues/5314)). Placing and rotating turn it as in the original.
 - Glowroses and the rabbit coffee read their light and timer from the mod's settings rather than a config file.
 - A redstone teleporter sends the entities around it at the end of the tick its signal arrives, not within the redstone update ([sunrise-org/sunrise#5303](https://github.com/sunrise-org/sunrise/issues/5303)).
 
@@ -34,7 +33,7 @@ cargo sunrise-mod run      # builds it and starts the game with it
 cargo test
 ```
 
-`sunrise-mod.toml` pins the Sunrise Dev build `dev-2026-11-25-bdad86d` (game commit `bdad86d2d3`). Sunrise builds native mods from source on the player's computer, against the exact game build.
+`sunrise-mod.toml` pins Sunrise `main` commit `1427a62e9c59ac8f4e593d5339b42f83ea16d967`. Sunrise builds native mods from source on the player's computer, against the exact game build.
 
 ## Licence and credits
 

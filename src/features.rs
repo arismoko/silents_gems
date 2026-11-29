@@ -8,9 +8,9 @@ use mod_api::{
     self, AttachmentCodec, AttachmentDescriptor, AttachmentKey, BlockPart, BlockState,
     BlockUpdateFlags, Component, Compound, EntityTickPostEvent, Hand, Host, HostSide,
     InteractionResult, ItemPart, ItemStack, LevelRef, LevelSide, LevelWriteHost,
-    LightEmissionEvent, MayPlaceOnEvent, NeighborChangedEvent, PlacementSource, Registrar,
-    RotateEvent, ServerHost, SettingKey, SettingSpec, StateForPlacementEvent, StructureRotation,
-    Tag, UseOnEvent, UseWithoutItemEvent, WorldgenHost,
+    LightEmissionEvent, MayPlaceOnEvent, MirrorEvent, NeighborChangedEvent, PlacementSource,
+    Registrar, RotateEvent, ServerHost, SettingKey, SettingSpec, StateForPlacementEvent,
+    StructureMirror, StructureRotation, Tag, UseOnEvent, UseWithoutItemEvent, WorldgenHost,
 };
 
 use crate::rules::{self, Destinations, DimPos, LinkClick};
@@ -304,6 +304,33 @@ fn teleporter_rotate(context: &dyn WorldgenHost, event: &mut RotateEvent<'_>) {
     }
 }
 
+/// The side `facing` turns to under `mirror`: `LeftRight` swaps north and south, `FrontBack`
+/// east and west (`Mirror.getRotation` applied to the facing, as `AbstractTeleporterBlock.mirror`
+/// does with `state.rotate(mirror.getRotation(facing))`).
+fn mirrored_facing(facing: &str, mirror: StructureMirror) -> &str {
+    match (mirror, facing) {
+        (StructureMirror::LeftRight, "north") => "south",
+        (StructureMirror::LeftRight, "south") => "north",
+        (StructureMirror::FrontBack, "east") => "west",
+        (StructureMirror::FrontBack, "west") => "east",
+        _ => facing,
+    }
+}
+
+/// `AbstractTeleporterBlock.mirror`: flip the facing the template's mirror names.
+fn teleporter_mirror(context: &dyn WorldgenHost, event: &mut MirrorEvent<'_>) {
+    let Some(facing) = HORIZONTAL
+        .iter()
+        .find(|f| context.state_with_property(event.state, "facing", f) == Some(event.state))
+    else {
+        return;
+    };
+    let flipped = mirrored_facing(facing, event.mirror);
+    if let Some(state) = context.state_with_property(event.state, "facing", flipped) {
+        *event.mirrored = state;
+    }
+}
+
 /// A teleporter and the anchor: a click sends the clicker to the saved destination.
 pub struct Teleporter {
     /// The anchor takes no click of its own (`TeleporterAnchorBlock.useWithoutItem`).
@@ -347,6 +374,10 @@ impl BlockPart for Teleporter {
     fn rotate(&self, context: &dyn WorldgenHost, event: &mut RotateEvent<'_>) {
         teleporter_rotate(context, event);
     }
+
+    fn mirror(&self, context: &dyn WorldgenHost, event: &mut MirrorEvent<'_>) {
+        teleporter_mirror(context, event);
+    }
 }
 
 /// A redstone teleporter: sends everything within five blocks when a signal arrives.
@@ -372,6 +403,10 @@ impl BlockPart for RedstoneTeleporter {
 
     fn rotate(&self, context: &dyn WorldgenHost, event: &mut RotateEvent<'_>) {
         teleporter_rotate(context, event);
+    }
+
+    fn mirror(&self, context: &dyn WorldgenHost, event: &mut MirrorEvent<'_>) {
+        teleporter_mirror(context, event);
     }
 
     /// `GemRedstoneTeleporterBlock.neighborChanged`: remember the block for this tick's pass, as
@@ -974,5 +1009,17 @@ mod facing_tests {
             direction: mod_api::Direction::Up,
         };
         assert_eq!(horizontal_facing(&up), Some("north"));
+    }
+
+    #[test]
+    fn mirroring_swaps_the_axis_the_mirror_names() {
+        use StructureMirror::{FrontBack, LeftRight};
+        assert_eq!(mirrored_facing("north", LeftRight), "south");
+        assert_eq!(mirrored_facing("south", LeftRight), "north");
+        assert_eq!(mirrored_facing("east", LeftRight), "east");
+        assert_eq!(mirrored_facing("east", FrontBack), "west");
+        assert_eq!(mirrored_facing("west", FrontBack), "east");
+        assert_eq!(mirrored_facing("north", FrontBack), "north");
+        assert_eq!(mirrored_facing("north", StructureMirror::None), "north");
     }
 }
